@@ -13,7 +13,7 @@ sponsoren = [
     'Buchhandlung Rupprecht GmbH', 'Blumen im Ratskeller', 'Burger King Coburg GmbH', 'Cafe Stamm',
     'Allstadt & Wagner Notare in Kulmbach', 'face and body, Margit Drechsler', 'Ein : Raum',
     'eldorado E-Bike & Radsport', 'Forum Wohnbau GmbH', 'Der Fellmann, Hollert Naturfelleprodukte',
-    'Elektro Weißmann', 'Elektro-Graß GmbH', 'Farben Geyer', 'fit`n fun Kulmbach', 'Franken Maxit',
+    'Elektro Weißmann', 'Elektro-Graß GmbH', 'Fahrschule Teufelswerk', 'Farben Geyer', 'fit`n fun Kulmbach', 'Franken Maxit',
     'HB Automobile', 'Helmut Herrmann Bauunternehmen', 'Der Holzbock', 'Herrenmode Türk am Holzmarkt',
     'Hotel Dobrachtal', 'Högen Schneiderei', 'IFGO GmbH', 'JÖNA GmbH', 'Juwelier Kolanus',
     'KA2 Sport-Freizeit-Gesundheit', 'Kathrin´s Geschenkstadel', 'Kunz & Strobel Elektrotechnik GmbH',
@@ -29,7 +29,7 @@ sponsoren = [
     'Theater "Das Baumann"', 'Thomas Kolb Reifen- und Fahrzeugtechnik GmbH', 'Trapper GmbH', 'Wäschetraum',
     'Waschies GmbH', 'Wiegel Gebäudetechnik GmbH', 'Wimmer GmbH', 'Zieher KG',
 ]
-links = {'Zieher KG': 'https://www.zieher.com'}
+links = {'Zieher KG': 'https://www.zieher.com', 'Fahrschule Teufelswerk': 'https://fahrschule-teufelswerk.de/'}
 
 def schluessel(name):
     n = name.lower()
