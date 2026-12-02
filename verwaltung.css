@@ -107,3 +107,9 @@
 @media (max-width: 420px) {
   .v-tabelle th, .v-tabelle td { padding: 7px 5px; font-size: 14px; }
 }
+
+/* Ziehungsliste */
+.v-uebernehmen[hidden] { display: none; }
+.v-uebernehmen { margin-top: 12px; min-height: 42px; padding: 8px 18px; font-size: 15px; }
+.v-vorschau li small { font-size: 12px; color: var(--grau); }
+.v-vorschau li.ist-ungewoehnlich small { color: inherit; }

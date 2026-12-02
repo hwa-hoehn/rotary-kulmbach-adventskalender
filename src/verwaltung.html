@@ -11,8 +11,8 @@
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=2026110202">
-<link rel="stylesheet" href="verwaltung.css?v=2026102904">
+<link rel="stylesheet" href="style.css?v=2026120204">
+<link rel="stylesheet" href="verwaltung.css?v=2026120203">
 </head>
 <body class="verwaltung">
 {{LOGO}}
@@ -51,7 +51,7 @@
     <h1 class="titel">Gewinnzahlen eintragen</h1>
     <p class="v-konto" id="konto" hidden>Angemeldet als <strong id="konto-name"></strong> <button class="v-abmelden" type="button" id="abmelden">Abmelden</button></p>
   </div>
-  <p class="v-einleitung">Tag wählen, Losnummern einfügen, veröffentlichen. Die Zahlen erscheinen sofort im passenden Türchen auf der Seite.</p>
+  <p class="v-einleitung">Tag wählen, Losnummern einfügen, veröffentlichen. Die Zahlen erscheinen sofort im passenden Türchen auf der Seite. Mit dem Veröffentlichen werden auch die Preise dieser Nummern sichtbar.</p>
 
   <div class="v-raster">
     <form class="v-formular" id="formular" novalidate>
@@ -67,6 +67,7 @@
         <label for="lose">Losnummern</label>
         <textarea id="lose" rows="7" placeholder="Eine Nummer pro Zeile, oder mit Komma bzw. Leerzeichen getrennt"></textarea>
         <p class="v-hilfe" id="hilfe">Noch keine Nummern erkannt.</p>
+        <button class="knopf knopf--linie-dunkel v-uebernehmen" type="button" id="uebernehmen" hidden>Aus Ziehungsliste übernehmen</button>
       </div>
       <ul class="v-vorschau" id="vorschau"></ul>
       <div class="v-aktionen">
@@ -110,6 +111,6 @@
 </main>
 
 <script src="gewinnzahlen.js?v=2026102904"></script>
-<script src="verwaltung.js?v=2026102904"></script>
+<script src="verwaltung.js?v=2026120203"></script>
 </body>
 </html>

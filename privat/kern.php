@@ -14,6 +14,7 @@ const SPERR_DATEI = DATEN_ORDNER . '/fehlversuche.json';
 const PROTOKOLL_DATEI = DATEN_ORDNER . '/protokoll.log';
 const BENUTZER_DATEI = __DIR__ . '/benutzer.php';
 const STATISTIK_DATEI = DATEN_ORDNER . '/statistik.json';
+const PREISE_DATEI = DATEN_ORDNER . '/preise.json'; // nur veröffentlichte Preise, öffentlich lesbar
 
 const MAX_FEHLVERSUCHE = 5;          // danach Sperre
 const SPERRZEIT = 15 * 60;           // Sekunden
@@ -150,6 +151,47 @@ function json_lesen(string $datei): array
     flock($h, LOCK_UN);
     fclose($h);
     return is_array($daten) ? $daten : [];
+}
+
+// Geheime Ziehungsliste eines Jahres (nur für Verwaltung und Abgleich, nie öffentlich ausliefern)
+function ziehung_datei(int $jahr): string
+{
+    return DATEN_ORDNER . '/ziehung-' . $jahr . '.json';
+}
+
+// Baut preise.json komplett neu: nur Preise der bereits veröffentlichten Losnummern, je Tag aus der Ziehung desselben Tages
+function preise_abgleichen(array $zahlen): void
+{
+    $preise = [];
+    foreach ($zahlen as $jahr => $tage) {
+        $ziehung = json_lesen(ziehung_datei((int) $jahr));
+        if (!$ziehung || !is_array($tage)) {
+            continue;
+        }
+        foreach ($tage as $tag => $lose) {
+            $liste = $ziehung[(string) $tag] ?? [];
+            if (!is_array($liste) || !is_array($lose)) {
+                continue;
+            }
+            $nachLos = [];
+            foreach ($liste as $eintrag) {
+                if (is_array($eintrag) && isset($eintrag['los'])) {
+                    $nachLos[(string) $eintrag['los']] = $eintrag;
+                }
+            }
+            foreach ($lose as $nr) {
+                $nr = (string) $nr;
+                if (isset($nachLos[$nr])) {
+                    $preise[(string) $jahr][(string) $tag][$nr] = [
+                        'nr' => (int) ($nachLos[$nr]['nr'] ?? 0), // Preisnummer wie im gedruckten Kalender
+                        'preis' => (string) ($nachLos[$nr]['preis'] ?? ''),
+                        'sponsor' => (string) ($nachLos[$nr]['sponsor'] ?? ''),
+                    ];
+                }
+            }
+        }
+    }
+    json_aendern(PREISE_DATEI, fn (array $d) => $preise);
 }
 
 function protokoll(string $zeile): void

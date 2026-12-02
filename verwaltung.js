@@ -12,8 +12,14 @@
   var modus = null;      // 'server' oder 'demo'
   var schluessel = '';   // Schutz für schreibende Anfragen, kommt vom Server
   var eingetragen = {};  // Zahlen vom Server bzw. aus dem Browser
+  var ziehung = null;    // geheime Liste des gewählten Tages: Losnummer -> {preis, sponsor}, null = nicht geladen
 
   function zweistellig(n) { return (n < 10 ? '0' : '') + n; }
+  function esc(t) {
+    return String(t).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
   function zerlege(text) {
     return (text.match(/\d+/g) || []).filter(function (n, i, a) { return a.indexOf(n) === i; });
   }
@@ -61,20 +67,47 @@
   function zeigeVorschau() {
     var nummern = zerlege(loseFeld.value);
     var seltsam = nummern.filter(function (n) { return n.length !== 6; });
+    // Nur prüfen, wenn für diesen Tag eine Ziehungsliste mit Einträgen geladen ist
+    var mitListe = ziehung && Object.keys(ziehung).length > 0;
+    var fehlt = mitListe ? nummern.filter(function (n) { return !ziehung[n]; }) : [];
     vorschau.innerHTML = nummern.map(function (n) {
-      return '<li' + (n.length !== 6 ? ' class="ist-ungewoehnlich" title="Keine sechsstellige Nummer"' : '') + '>' + n + '</li>';
+      var e = mitListe ? ziehung[n] : null;
+      var klasse = '', titel = '';
+      if (n.length !== 6) { klasse = ' class="ist-ungewoehnlich"'; titel = ' title="Keine sechsstellige Nummer"'; }
+      else if (mitListe && !e) { klasse = ' class="ist-ungewoehnlich"'; titel = ' title="Nicht in der Ziehungsliste"'; }
+      return '<li' + klasse + titel + '>' + esc(n) +
+        (e ? ' <small>' + esc(e.preis) + (e.sponsor ? ' · ' + esc(e.sponsor) : '') + '</small>' : '') + '</li>';
     }).join('');
-    hilfe.classList.toggle('ist-warnung', seltsam.length > 0);
+    hilfe.classList.toggle('ist-warnung', seltsam.length > 0 || fehlt.length > 0);
+    var teile = [];
+    if (seltsam.length) teile.push(seltsam.length + ' nicht sechsstellig');
+    if (fehlt.length) teile.push(fehlt.length + ' nicht in der Ziehungsliste');
     hilfe.textContent = !nummern.length ? 'Noch keine Nummern erkannt.'
       : nummern.length + (nummern.length === 1 ? ' Nummer' : ' Nummern') + ' erkannt' +
-        (seltsam.length ? ', davon ' + seltsam.length + ' nicht sechsstellig. Bitte prüfen.' : '.');
+        (teile.length ? ', davon ' + teile.join(', ') + '. Bitte prüfen.' : '.');
+  }
+
+  // Liste des Tages als Objekt Losnummer -> {preis, sponsor}
+  function listeAlsObjekt(eintraege) {
+    var o = {};
+    (eintraege || []).forEach(function (e) { o[e.los] = { preis: e.preis, sponsor: e.sponsor }; });
+    return o;
   }
 
   function ladeTag() {
     loseFeld.value = (alle(jahrFeld.value)[tagFeld.value] || []).join('\n');
     meldung.textContent = '';
+    ziehung = null;
     zeigeVorschau();
     zeichneUeberblick();
+    // Ziehungsliste still mitladen (nur Server); Fehler, auch "noch nicht dran", werden ignoriert
+    if (modus !== 'server') return;
+    var jahr = jahrFeld.value, tag = tagFeld.value;
+    api('liste&jahr=' + encodeURIComponent(jahr) + '&tag=' + encodeURIComponent(tag)).then(function (j) {
+      if (jahr !== jahrFeld.value || tag !== tagFeld.value) return; // inzwischen anderer Tag gewählt
+      ziehung = listeAlsObjekt(j.eintraege);
+      zeigeVorschau();
+    }).catch(function () {});
   }
 
   function zeichneUeberblick() {
@@ -178,6 +211,7 @@
   function starteBereich(name) {
     $('konto').hidden = false;
     $('konto-name').textContent = name;
+    $('uebernehmen').hidden = false;
     return api('zahlen').then(function (j) {
       eingetragen = j.zahlen || {};
       zeige('bereich');
@@ -236,6 +270,26 @@
   tagFeld.addEventListener('change', ladeTag);
   loseFeld.addEventListener('input', zeigeVorschau);
 
+  $('uebernehmen').addEventListener('click', function () {
+    var jahr = jahrFeld.value, tag = tagFeld.value;
+    meldung.textContent = 'Liste wird geladen …';
+    api('liste&jahr=' + encodeURIComponent(jahr) + '&tag=' + encodeURIComponent(tag)).then(function (j) {
+      if (jahr !== jahrFeld.value || tag !== tagFeld.value) return;
+      var eintraege = j.eintraege || [];
+      if (!eintraege.length) {
+        meldung.textContent = j.ohne_liste ? 'Für dieses Jahr gibt es keine Ziehungsliste.' : 'Für diesen Tag steht nichts in der Ziehungsliste.';
+        return;
+      }
+      ziehung = listeAlsObjekt(eintraege);
+      loseFeld.value = eintraege.map(function (e) { return e.los; }).join('\n');
+      zeigeVorschau();
+      meldung.textContent = eintraege.length + (eintraege.length === 1 ? ' Nummer' : ' Nummern') +
+        ' aus der Liste übernommen. Bitte mit der Ziehung vergleichen und veröffentlichen.';
+    }).catch(function (f) {
+      meldung.textContent = 'Nicht übernommen: ' + (f.message || 'Verbindung prüfen.');
+    });
+  });
+
   function speichere() {
     var nummern = zerlege(loseFeld.value);
     var jahr = jahrFeld.value, tag = tagFeld.value;
@@ -257,6 +311,10 @@
       .then(function (j) {
         eingetragen = j.zahlen || {};
         meldung.textContent = text;
+        if (j.unbekannt && j.unbekannt.length) {
+          meldung.textContent += ' Achtung: ' + j.unbekannt.length + (j.unbekannt.length === 1 ? ' Nummer steht' : ' Nummern stehen') +
+            ' nicht in der Ziehungsliste, für sie wird kein Preis angezeigt.';
+        }
         zeichneUeberblick();
       })
       .catch(function (f) {

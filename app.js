@@ -28,8 +28,8 @@
         if (!r.ok || (r.headers.get('content-type') || '').indexOf('application/json') !== 0) throw new Error('kein Server');
         return r.json();
       })
-      .then(function (j) { fertig(zusammenfuehren(window.GEWINNZAHLEN, j.zahlen || {})); })
-      .catch(function () { fertig(zusammenfuehren(window.GEWINNZAHLEN, demoDaten())); })
+      .then(function (j) { preise = j.preise || {}; fertig(zusammenfuehren(window.GEWINNZAHLEN, j.zahlen || {})); })
+      .catch(function () { preise = {}; fertig(zusammenfuehren(window.GEWINNZAHLEN, demoDaten())); })
       .then(function () { clearTimeout(zeit); });
   }
 
@@ -38,6 +38,22 @@
   }
 
   function zweistellig(n) { return (n < 10 ? '0' : '') + n; }
+
+  // Texte aus den Preisdaten nie unbehandelt in HTML einsetzen
+  function esc(t) {
+    return String(t).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // Betrag und € nie trennen
+  function preisText(t) { return esc(t).replace(/(\d) €/g, '$1\u00a0€'); }
+
+  // Preis einer veröffentlichten Losnummer im laufenden Jahr, sonst null
+  function preisVon(tag, nr) {
+    var e = ((preise[aktuellesJahr] || {})[tag] || {})[nr];
+    return e && e.preis ? e : null;
+  }
 
   // Satz zum heutigen Türchen (nur 1.–24.12. des laufenden Jahres)
   function heuteHinweis(jahrDaten) {
@@ -65,6 +81,7 @@
   var status = document.getElementById('gewinn-status');
   var reiter = Array.prototype.slice.call(document.querySelectorAll('.jahre__knopf'));
   var daten = zusammenfuehren(window.GEWINNZAHLEN, {});
+  var preise = {}; // veröffentlichte Preise: Jahr -> Tag -> Losnummer -> {preis, sponsor}
   var heute = new Date();
   var aktuellesJahr = '2026';
   // Immer mit dem laufenden Jahr starten; Gewinne zählen nur für dieses Jahr
@@ -108,7 +125,7 @@
           lose.map(function (n) {
             return '<li' + (jahr === aktuellesJahr && treffer.indexOf(n) > -1 ? ' class="ist-treffer"' : '') + '>' + n + '</li>';
           }).join('') +
-          '</ul></li>';
+          '</ul>' + (jahr === aktuellesJahr ? preiseListe(tag, lose) : '') + '</li>';
       } else {
         // Geschlossenes Türchen: Ausschnitt vom Kalendermotiv, Text bleibt für Screenreader darunter
         var deckel = jahr === aktuellesJahr
@@ -125,6 +142,80 @@
     deckelZeichnen();
     fluegel();
   }
+
+  var HOTLINE = '<span class="gewinn-kontakt">Wo Sie Ihren Preis abholen können, erfahren Sie unter der Hotline:</span>' +
+    '<a class="knopf knopf--gold anruf" href="tel:+49922195730">' +
+    '<svg class="anruf__symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>' +
+    '<span class="nur-vorlesen">Anrufen: </span>09221\u00a0/\u00a095730</a>';
+
+  // Karte mit Preis und Sponsor, leer solange kein Preis veröffentlicht ist
+  function gewinnKarte(tag, nr) {
+    var e = preisVon(tag, nr);
+    return e ? ' <span class="gewinn-karte" data-los="' + esc(nr) + '"><span class="gewinn-karte__preis">' + preisText(e.preis) + '</span>' +
+      (e.sponsor ? '<span class="gewinn-karte__sponsor">von ' + esc(e.sponsor) + '</span>' : '') + '</span>' : '';
+  }
+
+  // Aufklappbare Preisliste unter den Gewinnzahlen, nur wenn für den Tag Preise veröffentlicht sind
+  function preiseListe(tag, lose) {
+    var zeilen = lose.filter(function (n) { return preisVon(tag, n); }).sort(function (a, b) {
+      return (preisVon(tag, a).nr || 0) - (preisVon(tag, b).nr || 0);
+    }).map(function (n) {
+      var e = preisVon(tag, n);
+      return '<li' + (treffer.indexOf(n) > -1 ? ' class="ist-treffer"' : '') + '><span class="tuer__preis-los">' +
+        (e.nr ? '<span class="tuer__preis-nr"><span class="nur-vorlesen">Preis </span>' + esc(e.nr) + '</span> ' : '') + esc(n) + '</span>' +
+        '<span class="tuer__preis-text">' + preisText(e.preis) + '</span>' +
+        (e.sponsor ? '<span class="tuer__preis-sponsor">' + esc(e.sponsor) + '</span>' : '') + '</li>';
+    });
+    return zeilen.length ? '<details class="tuer__preise"><summary><span class="wenn-zu">Preise ansehen</span><span class="wenn-auf">Preise schließen</span></summary><ul>' + zeilen.join('') +
+      '</ul><button class="tuer__preise-zu" type="button">Preise schließen</button></details>' : '';
+  }
+
+  // Immer höchstens eine Preisliste offen (null schließt alle)
+  function oeffnePreise(d) {
+    liste.querySelectorAll('.tuer__preise[open]').forEach(function (x) { if (x !== d) x.open = false; });
+    if (d) d.open = true;
+  }
+
+  // Der angetippte Punkt bleibt an seiner Stelle, auch wenn weiter oben eine Liste zuklappt
+  function ohneSprung(punkt, aenderung) {
+    var wurzel = document.documentElement;
+    wurzel.style.overflowAnchor = 'none'; // sonst gleicht der Browser zusätzlich aus
+    var vorher = punkt.getBoundingClientRect().top;
+    aenderung();
+    window.scrollBy({ top: punkt.getBoundingClientRect().top - vorher, behavior: 'instant' });
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { wurzel.style.overflowAnchor = ''; });
+    });
+  }
+
+  liste.addEventListener('click', function (e) {
+    var zu = e.target.closest('.tuer__preise-zu');
+    var kopf = e.target.closest('.tuer__preise > summary');
+    if (!zu && !kopf) return;
+    e.preventDefault();
+    var d = (zu || kopf).parentNode;
+    if (kopf) {
+      ohneSprung(kopf, function () { oeffnePreise(d.open ? null : d); });
+      return;
+    }
+    oeffnePreise(null);
+    var tuer = d.closest('.tuer');
+    if (tuer.getBoundingClientRect().top < 90) tuer.scrollIntoView({ block: 'start', behavior: 'instant' });
+    d.querySelector('summary').focus({ preventScroll: true });
+  });
+
+  // „Zu den Zahlen von heute“ klappt die Preise gleich mit auf, danach springt der Link wie gewohnt
+  status.addEventListener('click', function (e) {
+    var a = e.target.closest('.gewinn__sprung');
+    var d = a && liste.querySelector(a.getAttribute('href') + ' .tuer__preise');
+    if (d) oeffnePreise(d);
+  });
+
+  // toggle steigt nicht auf, deshalb in der Fangphase (auch wenn die Seitensuche des Browsers eine Liste öffnet)
+  liste.addEventListener('toggle', function (e) {
+    if (e.target.open) oeffnePreise(e.target);
+    deckelZeichnen();
+  }, true);
 
   function deckelZeichnen() {
     liste.querySelectorAll('.tuer__deckel').forEach(function (d) { motivAusschnitt(d, Number(d.dataset.tag)); });
@@ -149,14 +240,14 @@
   };
 
   // Türflügel zeigt den Ausschnitt des echten Kalendertürchens
-  function motivAusschnitt(fluegelEl, tag) {
+  function motivAusschnitt(fluegelEl, tag, bild) {
     var t = TUEREN[tag];
     if (!t) return;
     var b = fluegelEl.offsetWidth, h = fluegelEl.offsetHeight;
     // leicht nach innen versetzt, damit die Stanzlinien nicht mit ins Bild kommen
     t = [t[0] + t[2] * 0.06, t[1] + t[2] * 0.06, t[2] * 0.88];
     var massstab = Math.max(b, h) / t[2];
-    fluegelEl.style.backgroundImage = 'url(' + MOTIV.bild + ')';
+    fluegelEl.style.backgroundImage = 'url(' + (bild || MOTIV.bild) + ')';
     fluegelEl.style.backgroundSize = Math.round(MOTIV.breite * massstab) + 'px auto';
     fluegelEl.style.backgroundPosition =
       Math.round(-t[0] * massstab - (t[2] * massstab - b) / 2) + 'px ' +
@@ -243,12 +334,16 @@
 
     if (treffer.indexOf(nr) < 0) treffer.push(nr);
     if (window.rkZaehlen) window.rkZaehlen('treffer');
+    var gewinn = preisVon(tag, nr);
+    feld.blur(); // Handytastatur schließen, sie würde die Meldung verdecken
     ergebnis.innerHTML = '<strong>Gewonnen!</strong> Die Losnummer ' + nr + ' ist unter den Gewinnzahlen vom ' +
-      zweistellig(tag) + '.12.' + aktuellesJahr.slice(2) + '. Wo Sie Ihren Preis abholen können, erfahren Sie unter der Hotline <a href="tel:+49922195730">09221\u00a0/\u00a095730</a>.';
+      zweistellig(tag) + '.12.' + aktuellesJahr.slice(2) + '.' + gewinnKarte(tag, nr) + HOTLINE;
     zeichne(aktuellesJahr);
     var tuer = liste.querySelector('.tuer[data-tag="' + tag + '"]');
     if (!tuer) return;
     tuer.classList.add('ist-offen');
+    var preisListe = tuer.querySelector('.tuer__preise');
+    if (gewinn && preisListe) oeffnePreise(preisListe);
     // Ergebnis einblenden (Neustart der Animation auch bei erneuter Suche)
     void ergebnis.offsetWidth;
     ergebnis.classList.add('ist-treffer', 'ist-neu');
@@ -256,10 +351,11 @@
     // Erst an der Meldung feiern, dann zum Türchen, das sich kurz hebt
     var meldungSichtbar = ergebnis.getBoundingClientRect();
     if (meldungSichtbar.top < 0 || meldungSichtbar.bottom > window.innerHeight) ergebnis.scrollIntoView({ block: 'center' });
-    funken(ergebnis);
+    if (gewinn) feiere(ergebnis.querySelector('.gewinn-karte'), tag, false); else goldregen(ergebnis);
     setTimeout(function () {
       var r = tuer.getBoundingClientRect();
       if (r.top >= 80 && r.bottom <= window.innerHeight) { heben(tuer); return; }
+      if (gewinn) return; // Gewinnkarte und Anruf-Knopf stehen lassen, nicht wegscrollen
       tuer.scrollIntoView({ behavior: 'smooth', block: 'center' });
       warteAufRuhe(function () { heben(tuer); });
     }, 1300);
@@ -278,39 +374,149 @@
     })();
   }
 
-  // Gewinn-Animation: goldene Funken an der Meldung, danach hebt sich das Türchen (nur transform und opacity)
+  // Das Türchen im Raster hebt sich kurz
   function heben(tuer) {
     tuer.classList.remove('ist-gewinn');
     void tuer.offsetWidth;
     tuer.classList.add('ist-gewinn');
   }
 
-  function funken(ziel) {
-    var r = ziel.getBoundingClientRect();
-    var buehne = document.createElement('div');
-    buehne.className = 'funken';
-    buehne.style.left = (r.left + r.width / 2) + 'px';
-    buehne.style.top = (r.top + r.height / 2) + 'px';
-    buehne.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(buehne);
+  // Gewinn: Das echte Kalendertürchen des Tages wackelt, schwingt auf und gibt den Preis frei
+  var GROSS = 'bilder/kalender-2026.webp';
+  var KURVE = 'cubic-bezier(.22, .61, .21, 1)';
 
-    var kurve = 'cubic-bezier(.22, .61, .21, 1)';
-    var anzahlFunken = 34;
-    for (var i = 0; i < anzahlFunken; i++) {
-      var f = document.createElement('span');
-      f.className = 'funke' + (i % 3 === 0 ? ' funke--hell' : '');
-      buehne.appendChild(f);
-      var winkel = (i / anzahlFunken) * Math.PI * 2 + Math.random() * 0.4;
-      var weite = Math.min(Math.max(r.width, r.height), 260) * (0.5 + Math.random() * 0.5);
-      var x = Math.cos(winkel) * weite, y = Math.sin(winkel) * weite - 30;
-      var dreh = (Math.random() * 360) | 0;
-      f.animate([
-        { transform: 'translate(-50%, -50%) rotate(' + dreh + 'deg) scale(.2)', opacity: 0 },
-        { transform: 'translate(calc(-50% + ' + x * 0.7 + 'px), calc(-50% + ' + y * 0.7 + 'px)) rotate(' + (dreh + 90) + 'deg) scale(1)', opacity: 1, offset: 0.45 },
-        { transform: 'translate(calc(-50% + ' + x + 'px), calc(-50% + ' + (y + 40) + 'px)) rotate(' + (dreh + 180) + 'deg) scale(.6)', opacity: 0 }
-      ], { duration: 1400, delay: Math.random() * 120, easing: kurve, fill: 'forwards' });
+  function feiere(karte, tag, wennSichtbar) {
+    if (bewegungAus || !karte || !karte.animate || karte.querySelector('.gewinn-tuer')) return;
+    var tuer = document.createElement('span');
+    tuer.className = 'gewinn-tuer';
+    tuer.setAttribute('aria-hidden', 'true');
+    tuer.innerHTML = '<span class="gewinn-tuer__vorn"></span><span class="gewinn-tuer__hinten">' + tag + '</span>';
+    var licht = document.createElement('span');
+    licht.className = 'gewinn-licht';
+    licht.setAttribute('aria-hidden', 'true');
+    licht.innerHTML = '<span></span>';
+    karte.appendChild(licht);
+    karte.appendChild(tuer);
+    motivAusschnitt(tuer.firstChild, tag);
+
+    var los = false;
+    function start() {
+      if (los || !karte.isConnected) return;
+      los = true;
+      ablauf(karte, tuer, licht);
     }
-    setTimeout(function () { buehne.remove(); }, 1800);
+    // Kurz auf das scharfe Motiv warten, bei langsamem Netz reicht das kleine
+    function laden() {
+      var bild = new Image();
+      bild.onload = function () {
+        if (!los) motivAusschnitt(tuer.firstChild, tag, GROSS);
+        start();
+      };
+      bild.onerror = start;
+      bild.src = GROSS;
+      setTimeout(start, 700);
+    }
+    if (!wennSichtbar || !('IntersectionObserver' in window)) { laden(); return; }
+    // Gemerkte Gewinne liegen oft unterhalb des Bildschirms: Türchen bleibt zu, bis es zu sehen ist
+    var io = new IntersectionObserver(function (e) {
+      if (!e.some(function (x) { return x.isIntersecting; })) return;
+      io.disconnect();
+      laden();
+    }, { threshold: .35 });
+    io.observe(karte);
+  }
+
+  function ablauf(karte, tuer, licht) {
+    function dreh(grad) { return 'perspective(900px) rotateY(' + grad + 'deg)'; }
+    var preis = karte.querySelector('.gewinn-karte__preis');
+    var sponsor = karte.querySelector('.gewinn-karte__sponsor');
+    tuer.animate([
+      { transform: dreh(0) }, { transform: dreh(-10), offset: .25 }, { transform: dreh(0), offset: .45 },
+      { transform: dreh(-16), offset: .75 }, { transform: dreh(-6) }
+    ], { duration: 800, delay: 250, easing: 'ease-in-out', fill: 'both' });
+    licht.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 1, offset: .7 }, { opacity: 0 }],
+      { duration: 2800, delay: 900, fill: 'both' });
+    licht.firstChild.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(70deg)' }], { duration: 2800, delay: 900, easing: 'ease-out', fill: 'both' });
+    var auf = tuer.animate([
+      { transform: dreh(-6), opacity: 1, easing: 'ease-in' }, { transform: dreh(-90), opacity: 1, offset: .3, easing: 'ease-out' },
+      { transform: dreh(-132), opacity: 1, offset: .55 },
+      { transform: dreh(-114), opacity: 1, offset: .78 }, { transform: dreh(-118), opacity: 0 }
+    ], { duration: 1900, delay: 1050, fill: 'forwards' });
+    // Ab 90 Grad ist die weiße Rückseite zu sehen (Safari blendet Rückseiten sonst falsch ein)
+    tuer.lastChild.animate([
+      { opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: 1, offset: .3 }, { opacity: 1 }
+    ], { duration: 1900, delay: 1050, fill: 'both' });
+    preis.animate([
+      { opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.1)', offset: .6 }, { opacity: 1, transform: 'none' }
+    ], { duration: 750, delay: 1500, easing: KURVE, fill: 'backwards' });
+    if (sponsor) sponsor.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 500, delay: 1950, easing: KURVE, fill: 'backwards' });
+    setTimeout(function () { if (karte.isConnected) goldregen(karte); }, 1500);
+    auf.onfinish = function () { tuer.remove(); };
+    setTimeout(function () { tuer.remove(); licht.remove(); }, 4200); // falls das Gerät Animationen aussetzt
+  }
+
+  // Goldflitter auf einer Zeichenfläche über der Seite, danach wird sie entfernt
+  function goldregen(ziel) {
+    if (bewegungAus) return;
+    var alt = document.querySelectorAll('.goldregen');
+    if (alt.length > 1) alt[0].remove();
+    var flaeche = document.createElement('canvas');
+    var stift = flaeche.getContext && flaeche.getContext('2d');
+    if (!stift) return;
+    var b = window.innerWidth, h = window.innerHeight, dichte = Math.min(window.devicePixelRatio || 1, 2);
+    flaeche.className = 'goldregen';
+    flaeche.setAttribute('aria-hidden', 'true');
+    flaeche.width = b * dichte; flaeche.height = h * dichte;
+    document.body.appendChild(flaeche);
+    stift.scale(dichte, dichte);
+    var r = ziel.getBoundingClientRect();
+    var farben = ['#F7A81B', '#FFE2A3', '#C98412', '#FFFFFF', '#F7A81B'];
+    var teile = [], anzahlTeile = b < 700 ? 90 : 150;
+    for (var i = 0; i < anzahlTeile; i++) {
+      var winkel = -Math.PI / 2 + (Math.random() - .5) * 2.3;
+      var tempo = 220 + Math.random() * Math.min(520, h * .75);
+      teile.push({
+        x: r.left + r.width * (.15 + Math.random() * .7), y: r.top + r.height * .5,
+        vx: Math.cos(winkel) * tempo, vy: Math.sin(winkel) * tempo,
+        g: 5 + Math.random() * 6, dreh: Math.random() * 6, dv: (Math.random() - .5) * 8,
+        kipp: Math.random() * 6, kv: 4 + Math.random() * 8,
+        farbe: farben[i % farben.length], stern: i % 5 === 0, leben: 2.2 + Math.random() * 1.3
+      });
+    }
+    var zuletzt = 0, zeit = 0;
+    function bild(t) {
+      var dt = zuletzt ? Math.min((t - zuletzt) / 1000, .05) : .016;
+      zuletzt = t; zeit += dt;
+      stift.clearRect(0, 0, b, h);
+      var lebt = false;
+      teile.forEach(function (p) {
+        if (zeit > p.leben) return;
+        lebt = true;
+        p.vx *= 1 - 1.3 * dt; p.vy = p.vy * (1 - 1.3 * dt) + 520 * dt;
+        p.x += (p.vx + Math.sin(zeit * 3 + p.kipp) * 22) * dt; p.y += p.vy * dt;
+        p.dreh += p.dv * dt; p.kipp += p.kv * dt;
+        stift.save();
+        stift.globalAlpha = Math.min(1, (p.leben - zeit) * 2);
+        stift.fillStyle = p.farbe;
+        stift.translate(p.x, p.y);
+        stift.rotate(p.dreh);
+        if (p.stern) {
+          stift.beginPath();
+          for (var k = 0; k < 8; k++) {
+            var w = k * Math.PI / 4, l = k % 2 ? p.g * .28 : p.g * .95;
+            stift.lineTo(Math.cos(w) * l, Math.sin(w) * l);
+          }
+          stift.fill();
+        } else {
+          stift.scale(1, Math.cos(p.kipp));
+          stift.fillRect(-p.g / 2, -p.g / 3, p.g, p.g * .66);
+        }
+        stift.restore();
+      });
+      if (lebt && flaeche.isConnected) requestAnimationFrame(bild); else flaeche.remove();
+    }
+    requestAnimationFrame(bild);
+    setTimeout(function () { flaeche.remove(); }, 6000);
   }
 
   // Gemerkte Lose: nur im Browser (localStorage), gelten nur für das laufende Jahr
@@ -372,6 +578,7 @@
     }
     treffer = gemerkteGewinne();
     zeigeGemerkte();
+    if (!ergebnis.textContent) pruefeGemerkte(); // übrige Gewinne wieder zeigen
     zeichne(gewaehlt);
   });
 
@@ -380,11 +587,16 @@
     zeigeGemerkte();
     treffer = gemerkteGewinne();
     if (!treffer.length) return;
-    var nr = treffer[0], tag = gewinnTag(nr);
     ergebnis.classList.add('ist-treffer');
-    ergebnis.innerHTML = '<strong>Gewonnen!</strong> Ihre gemerkte Losnummer ' + nr + ' ist unter den Gewinnzahlen vom ' +
-      zweistellig(tag) + '.12.' + aktuellesJahr.slice(2) + (treffer.length > 1 ? ' (und ' + (treffer.length - 1) + ' weitere, siehe unten)' : '') +
-      '. Wo Sie Ihren Preis abholen können, erfahren Sie unter der Hotline <a href="tel:+49922195730">09221\u00a0/\u00a095730</a>.';
+    ergebnis.innerHTML = '<strong>Gewonnen!</strong> ' + treffer.map(function (nr) {
+      var tag = gewinnTag(nr);
+      return 'Ihre gemerkte Losnummer ' + nr + ' ist unter den Gewinnzahlen vom ' +
+        zweistellig(tag) + '.12.' + aktuellesJahr.slice(2) + '.' + gewinnKarte(tag, nr);
+    }).join(' ') + HOTLINE;
+    treffer.forEach(function (nr) {
+      var karte = ergebnis.querySelector('.gewinn-karte[data-los="' + nr + '"]');
+      if (karte) feiere(karte, gewinnTag(nr), true);
+    });
   }
 
   zeichne(gewaehlt);

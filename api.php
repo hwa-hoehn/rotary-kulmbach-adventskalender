@@ -1,12 +1,13 @@
 <?php
 // Schnittstelle für Gewinnzahlen und Verwaltung.
-//   GET  api.php?aktion=zahlen     öffentlich: alle eingetragenen Gewinnzahlen
+//   GET  api.php?aktion=zahlen     öffentlich: alle eingetragenen Gewinnzahlen plus Preise der veröffentlichten Nummern
 //   POST api.php?aktion=zaehlen    öffentlich: {ereignis: aufruf|suche|treffer}, ohne Cookies
 //   GET  api.php?aktion=statistik  nur angemeldet: Aufrufe der letzten Tage
 //   GET  api.php?aktion=status     angemeldet? plus Schlüssel für schreibende Anfragen
 //   POST api.php?aktion=anmelden   {benutzer, passwort}
 //   POST api.php?aktion=abmelden   {schluessel}
-//   POST api.php?aktion=speichern  {schluessel, jahr, tag, lose[]}
+//   POST api.php?aktion=speichern  {schluessel, jahr, tag, lose[]}  (Tage in der Zukunft gesperrt, gleicht Preise ab)
+//   GET  api.php?aktion=liste&jahr=&tag=  nur angemeldet: Losnummern aus der geheimen Ziehungsliste dieses Tages
 declare(strict_types=1);
 
 require __DIR__ . '/privat/kern.php';
@@ -26,7 +27,11 @@ if ($aktion === 'zaehlen') {
 }
 
 if ($aktion === 'zahlen') {
-    antwort(['zahlen' => json_lesen(ZAHLEN_DATEI) ?: new stdClass()]);
+    // Die geheime Ziehungsliste wird hier nie gelesen, nur die bereits veröffentlichten Preise
+    antwort([
+        'zahlen' => json_lesen(ZAHLEN_DATEI) ?: new stdClass(),
+        'preise' => json_lesen(PREISE_DATEI) ?: new stdClass(),
+    ]);
 }
 
 sitzung_starten();
@@ -84,6 +89,10 @@ switch ($aktion) {
         if ($jahr < 2020 || $jahr > 2100 || $tag < 1 || $tag > 24 || !is_array($lose)) {
             fehler('Jahr, Tag oder Losnummern ungültig.', 400);
         }
+        // Gewinnzahlen erst am Tag selbst (oder später) veröffentlichen; Leeren bleibt immer erlaubt
+        if ($lose && sprintf('%04d-12-%02d', $jahr, $tag) > date('Y-m-d')) {
+            fehler('Der ' . $tag . '.12. ist noch nicht dran. Gewinnzahlen können erst am Tag selbst veröffentlicht werden.', 400);
+        }
         $sauber = [];
         foreach ($lose as $nr) {
             $nr = (string) $nr;
@@ -108,8 +117,46 @@ switch ($aktion) {
             }
             return $d;
         });
+        preise_abgleichen($alle);
         protokoll(sprintf('%s: %02d.12.%d mit %d Losnummern gespeichert', $wer, $tag, $jahr, count($sauber)));
-        antwort(['gespeichert' => true, 'zahlen' => $alle]);
+        // Nummern, die in der Ziehungsliste dieses Tages fehlen (ohne Liste: Hinweis statt Auflistung)
+        $ziehung = json_lesen(ziehung_datei($jahr));
+        $antwort = ['gespeichert' => true, 'zahlen' => $alle, 'preise' => json_lesen(PREISE_DATEI) ?: new stdClass(), 'unbekannt' => []];
+        if (!$ziehung) {
+            $antwort['ohne_liste'] = true;
+        } else {
+            $bekannt = array_map(fn ($e) => (string) ($e['los'] ?? ''), $ziehung[(string) $tag] ?? []);
+            $antwort['unbekannt'] = array_values(array_diff($sauber, $bekannt));
+        }
+        antwort($antwort);
+
+    case 'liste':
+        if (angemeldet() === null) {
+            fehler('Bitte anmelden.', 401);
+        }
+        $jahr = (int) ($_GET['jahr'] ?? 0);
+        $tag = (int) ($_GET['tag'] ?? 0);
+        if ($jahr < 2020 || $jahr > 2100 || $tag < 1 || $tag > 24) {
+            fehler('Jahr oder Tag ungültig.', 400);
+        }
+        if (sprintf('%04d-12-%02d', $jahr, $tag) > date('Y-m-d')) {
+            fehler('Der ' . $tag . '.12. ist noch nicht dran. Gewinnzahlen können erst am Tag selbst veröffentlicht werden.', 400);
+        }
+        $ziehung = json_lesen(ziehung_datei($jahr));
+        if (!$ziehung) {
+            antwort(['eintraege' => [], 'ohne_liste' => true]);
+        }
+        $eintraege = [];
+        foreach ($ziehung[(string) $tag] ?? [] as $e) {
+            if (is_array($e) && isset($e['los'])) {
+                $eintraege[] = [
+                    'los' => (string) $e['los'],
+                    'preis' => (string) ($e['preis'] ?? ''),
+                    'sponsor' => (string) ($e['sponsor'] ?? ''),
+                ];
+            }
+        }
+        antwort(['eintraege' => $eintraege]);
 
     case 'statistik':
         if (angemeldet() === null) {

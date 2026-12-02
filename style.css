@@ -89,6 +89,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 .suche__feld input:focus-visible { outline: 0; }
 .knopf--gold { background: var(--gold); color: var(--nacht); }
 .knopf--linie { border-color: rgba(255,255,255,.4); color: var(--weiss); }
+button.knopf--linie-dunkel { background: none; }
 .knopf--linie-dunkel { border-color: var(--nacht); color: var(--nacht); }
 .knopf--nacht { background: var(--nacht); color: var(--weiss); }
 
@@ -314,13 +315,78 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
   40% { transform: scale(1.18); }
 }
 .tuer__lose li.ist-treffer { display: inline-block; }
-.funken { position: fixed; width: 0; height: 0; z-index: 30; pointer-events: none; }
-.funke {
-  position: absolute; left: 0; top: 0; width: 9px; height: 9px;
-  background: var(--gold); opacity: 0;
-  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+
+/* Preise im Türchen */
+.tuer__preise { margin-top: 10px; padding-top: 2px; border-top: 1px solid var(--linie); font-size: 13px; line-height: 1.4; }
+.tuer__preise summary {
+  display: flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; list-style: none;
+  font-weight: 500; font-size: 14px; color: var(--nacht);
 }
-.funke--hell { background: #FFE2A3; width: 6px; height: 6px; }
+.tuer__preise:not([open]) .wenn-auf, .tuer__preise[open] .wenn-zu { display: none; }
+.tuer__preise summary:active, .tuer__preise-zu:active { opacity: .6; }
+.tuer__preise-zu {
+  font: 500 14px/1.2 var(--sans); color: var(--nacht); background: none; border: 0; padding: 0;
+  min-height: 44px; margin-top: 6px; cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 4px;
+}
+.tuer__preise summary::-webkit-details-marker { display: none; }
+.tuer__preise summary::before {
+  content: ""; flex: none; width: 6px; height: 6px;
+  border-right: 2px solid var(--gold-dunkel); border-bottom: 2px solid var(--gold-dunkel);
+  transform: rotate(-45deg); transition: transform .2s var(--kurve);
+}
+.tuer__preise[open] summary::before { transform: rotate(45deg); }
+.tuer__preise summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 3px; }
+@media (hover: hover) { .tuer__preise summary:hover { color: var(--royal); } }
+.tuer__preise ul { margin-top: 2px; display: grid; gap: 4px; }
+.tuer__preise li { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-content: start; gap: 1px 12px; padding: 4px 6px; margin: 0 -6px; border-radius: 3px; overflow-wrap: anywhere; }
+.tuer__preise li.ist-treffer { background: rgba(247, 168, 27, .22); }
+.tuer.ist-gewinn .tuer__preise .ist-treffer { animation: none; }
+.tuer__preis-los { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--nacht); }
+.tuer__preis-nr {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 6px;
+  border-radius: 50%; background: var(--nacht); color: var(--papier); font-size: 11px; line-height: 1; letter-spacing: 0;
+}
+.nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tuer__preis-text { grid-column: 2; color: var(--tinte); }
+.tuer__preis-sponsor { grid-column: 2; font-size: 12px; color: var(--grau); }
+
+/* Aufgeklappt über die ganze Zeile, damit die Nachbartürchen nicht mitwachsen */
+.tuerchen { grid-auto-flow: dense; }
+.tuerchen .tuer:has(.tuer__preise[open]) { grid-column: 1 / -1; }
+.tuerchen .tuer:has(.tuer__preise[open]) .tuer__lose { grid-template-columns: repeat(auto-fill, 76px); gap: 4px 18px; }
+.tuer:has(.tuer__preise[open]) .tuer__fluegel { display: none; } /* aufgeschwenkter Flügel würde sonst seitlich überstehen */
+.tuer__preise[open] ul { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); column-gap: 20px; }
+
+/* Hotline in der Gewinnmeldung */
+.gewinn-kontakt { display: block; margin-top: 10px; }
+.suche__ergebnis.ist-treffer .anruf { margin-top: 12px; gap: 10px; color: var(--nacht); font-variant-numeric: tabular-nums; }
+.anruf__symbol { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Gewinnkarte: liegt hinter dem echten Kalendertürchen (Ablauf in app.js, nur transform und opacity) */
+.suche__ergebnis.ist-treffer { overflow: hidden; }
+.gewinn-karte {
+  position: relative; display: flex; flex-direction: column; justify-content: center; text-align: center;
+  min-height: 150px; margin: 14px 0; padding: 20px 18px;
+  background: var(--papier); border: 1px solid var(--gold); border-radius: 12px;
+}
+.gewinn-karte__preis { position: relative; z-index: 1; display: block; font: 400 clamp(25px, 7vw, 32px)/1.15 var(--serif); color: var(--nacht); overflow-wrap: anywhere; text-wrap: balance; }
+.gewinn-karte__sponsor { position: relative; z-index: 1; display: block; margin-top: 8px; font-size: 15px; color: var(--grau); overflow-wrap: anywhere; }
+.gewinn-licht { position: absolute; inset: 0; overflow: hidden; border-radius: 11px; pointer-events: none; opacity: 0; }
+.gewinn-licht span {
+  position: absolute; left: 50%; top: 50%; width: 700px; height: 700px; margin: -350px 0 0 -350px;
+  background: repeating-conic-gradient(rgba(247, 168, 27, .34) 0 9deg, transparent 9deg 24deg);
+  -webkit-mask: radial-gradient(circle, #000 10%, transparent 52%); mask: radial-gradient(circle, #000 10%, transparent 52%);
+}
+.gewinn-tuer { position: absolute; inset: -1px; z-index: 2; transform-origin: left center; pointer-events: none; will-change: transform; }
+.gewinn-tuer__vorn, .gewinn-tuer__hinten { position: absolute; inset: 0; border-radius: 12px; }
+.gewinn-tuer__vorn { background: var(--nacht) no-repeat; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+.gewinn-tuer__vorn::after { content: ""; position: absolute; inset: 7px; border: 1px dashed rgba(255, 255, 255, .45); border-radius: 8px; }
+.gewinn-tuer__hinten {
+  display: flex; align-items: center; justify-content: center; background: var(--weiss);
+  font: 400 88px/1 var(--serif); color: rgba(247, 168, 27, .5); transform: scaleX(-1); opacity: 0;
+}
+.goldregen { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 30; pointer-events: none; }
 
 /* Impressum und Datenschutz */
 .recht { padding: clamp(48px, 7vw, 96px) 0 clamp(72px, 9vw, 120px); background: var(--weiss); }
