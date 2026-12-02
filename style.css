@@ -183,7 +183,7 @@ button.knopf--linie-dunkel { background: none; }
 /* Gewinnzahlen */
 .gewinn { padding: clamp(72px, 9vw, 128px) 0 clamp(64px, 8vw, 104px); }
 .gewinn__kopf {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 32px 64px; align-items: end;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 32px 64px; align-items: start;
 }
 .gewinn__unter { margin-top: 12px; color: var(--grau); font-size: 18px; }
 
@@ -298,11 +298,7 @@ button.knopf--linie-dunkel { background: none; }
 }
 .suche__ergebnis.ist-treffer strong { display: block; font: 400 28px/1.1 var(--serif); color: var(--gold); margin-bottom: 4px; }
 .suche__ergebnis.ist-treffer a { color: var(--weiss); text-underline-offset: 3px; text-decoration-color: var(--gold); white-space: nowrap; }
-.suche__ergebnis.ist-neu { animation: ergebnis-ein .6s var(--kurve) both; transform-origin: top left; }
-@keyframes ergebnis-ein {
-  from { opacity: 0; transform: translateY(8px) scale(.97); }
-  to { opacity: 1; transform: none; }
-}
+.suche__ergebnis.ist-neu { animation: none; } /* Box steht sofort, nur das Türchen bewegt sich (Safari zeigte sie sonst manchmal nicht) */
 .tuer.ist-gewinn { animation: tuer-heben 1.2s var(--kurve) both; z-index: 2; }
 @keyframes tuer-heben {
   0% { transform: scale(1); }
@@ -362,6 +358,28 @@ button.knopf--linie-dunkel { background: none; }
 .gewinn-kontakt { display: block; margin-top: 10px; }
 .suche__ergebnis.ist-treffer .anruf { margin-top: 12px; gap: 10px; color: var(--nacht); font-variant-numeric: tabular-nums; }
 .anruf__symbol { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.gewinn-meldung, .gewinn-text, .gewinn-hotline { display: block; }
+
+/* Am Desktop füllt der Gewinn die Fläche unter der Überschrift, Suche und gemerkte Lose bleiben rechts */
+@media (min-width: 961px) {
+  .gewinn__kopf { grid-template-rows: auto auto 1fr; row-gap: 0; }
+  .gewinn__kopf > .suche { grid-column: 2; grid-row: 1; }
+  .gewinn__kopf > .suche__ergebnis { grid-column: 2; grid-row: 2; }
+  .gewinn__kopf > .meine { grid-column: 2; grid-row: 3; }
+  .gewinn__kopf > .suche__ergebnis.ist-treffer { grid-column: 1; grid-row: 2 / span 2; margin-top: 28px; padding: 28px 30px; }
+}
+@media (min-width: 1181px) {
+  .gewinn-meldung:has(.gewinn-karte) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 32px; align-items: start; }
+  .gewinn-meldung > * { grid-column: 1; }
+  .suche__ergebnis.ist-treffer strong { font-size: 40px; margin-bottom: 8px; }
+  .gewinn-meldung > .gewinn-karte { grid-column: 2; grid-row: 1 / span 3; align-self: stretch; min-height: 210px; margin: 0; }
+  .gewinn-karte__preis { font-size: 27px; -webkit-hyphens: auto; hyphens: auto; }
+  .gewinn-meldung > .gewinn-hotline { align-self: end; }
+  .gewinn-meldung--mehrere > strong, .gewinn-meldung--mehrere > .gewinn-hotline { grid-column: 1 / -1; }
+  .gewinn-meldung--mehrere > .gewinn-text { margin-top: 18px; }
+  .gewinn-meldung--mehrere > .gewinn-karte { grid-row: auto; min-height: 150px; margin-top: 18px; }
+}
 
 /* Gewinnkarte: liegt hinter dem echten Kalendertürchen (Ablauf in app.js, nur transform und opacity) */
 .suche__ergebnis.ist-treffer { overflow: hidden; }
@@ -608,7 +626,8 @@ button.knopf--linie-dunkel { background: none; }
   .buehne__text { display: contents; }
   .buehne__kalender { max-width: 680px; margin: 36px 14px 8px 14px; order: 1; }
   .buehne__lead, .buehne__absatz, .buehne__aktionen { order: 2; }
-  .gewinn__kopf { grid-template-columns: minmax(0, 1fr); }
+  .gewinn__kopf { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+  .gewinn__kopf > .suche { margin-top: 32px; }
   .hotline__innen { grid-template-columns: 1fr; }
   .club__innen { grid-template-columns: 1fr; }
   .fuss__innen { grid-template-columns: 1fr 1fr; }

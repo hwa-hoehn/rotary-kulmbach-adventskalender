@@ -155,6 +155,15 @@
       (e.sponsor ? '<span class="gewinn-karte__sponsor">von ' + esc(e.sponsor) + '</span>' : '') + '</span>' : '';
   }
 
+  function gewinnMeldung(nummern, anfang) {
+    return '<span class="gewinn-meldung' + (nummern.length > 1 ? ' gewinn-meldung--mehrere' : '') + '"><strong>Gewonnen!</strong> ' +
+      nummern.map(function (nr) {
+        var tag = gewinnTag(nr);
+        return '<span class="gewinn-text">' + anfang + nr + ' ist unter den Gewinnzahlen vom ' +
+          zweistellig(tag) + '.12.' + aktuellesJahr.slice(2) + '.</span>' + gewinnKarte(tag, nr);
+      }).join(' ') + '<span class="gewinn-hotline">' + HOTLINE + '</span></span>';
+  }
+
   // Aufklappbare Preisliste unter den Gewinnzahlen, nur wenn für den Tag Preise veröffentlicht sind
   function preiseListe(tag, lose) {
     var zeilen = lose.filter(function (n) { return preisVon(tag, n); }).sort(function (a, b) {
@@ -336,8 +345,7 @@
     if (window.rkZaehlen) window.rkZaehlen('treffer');
     var gewinn = preisVon(tag, nr);
     feld.blur(); // Handytastatur schließen, sie würde die Meldung verdecken
-    ergebnis.innerHTML = '<strong>Gewonnen!</strong> Die Losnummer ' + nr + ' ist unter den Gewinnzahlen vom ' +
-      zweistellig(tag) + '.12.' + aktuellesJahr.slice(2) + '.' + gewinnKarte(tag, nr) + HOTLINE;
+    ergebnis.innerHTML = gewinnMeldung([nr], 'Die Losnummer ');
     zeichne(aktuellesJahr);
     var tuer = liste.querySelector('.tuer[data-tag="' + tag + '"]');
     if (!tuer) return;
@@ -588,11 +596,7 @@
     treffer = gemerkteGewinne();
     if (!treffer.length) return;
     ergebnis.classList.add('ist-treffer');
-    ergebnis.innerHTML = '<strong>Gewonnen!</strong> ' + treffer.map(function (nr) {
-      var tag = gewinnTag(nr);
-      return 'Ihre gemerkte Losnummer ' + nr + ' ist unter den Gewinnzahlen vom ' +
-        zweistellig(tag) + '.12.' + aktuellesJahr.slice(2) + '.' + gewinnKarte(tag, nr);
-    }).join(' ') + HOTLINE;
+    ergebnis.innerHTML = gewinnMeldung(treffer, 'Ihre gemerkte Losnummer ');
     treffer.forEach(function (nr) {
       var karte = ergebnis.querySelector('.gewinn-karte[data-los="' + nr + '"]');
       if (karte) feiere(karte, gewinnTag(nr), true);
