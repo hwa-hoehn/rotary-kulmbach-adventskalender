@@ -18,7 +18,7 @@ sponsoren = [
     'Hotel Dobrachtal', 'Högen Schneiderei', 'IFGO GmbH', 'JÖNA GmbH', 'Juwelier Kolanus',
     'KA2 Sport-Freizeit-Gesundheit', 'Kathrin´s Geschenkstadel', 'Kunz & Strobel Elektrotechnik GmbH',
     'Kommunbräu', 'Kranich Apotheke', 'Kulmbacher Brauerei AG', 'KRÜGER - Personal Headhunting',
-    'Malerfachbetrieb Schirmer e. K.', 'Leidenschaft Hund', 'M.M. Warburg & Co', 'Markgrafen Getränkemarkt',
+    'Malerfachbetrieb Schirmer e. K.', 'Leidenschaft Hund', 'M.M. Warburg & Co', 'Markgrafen Getränkemarkt', 'Maucher Jenkins',
     'MEDIA-COM', 'MEIGO GmbH', 'Michaelas Bastelstube', 'Motor-Nützel Vertriebs-GmbH',
     'Naturfriseur Katharina Matthes', 'Optik Hackl', 'Partyservice Stöcker', 'Reisecenter Schaffranek GmbH',
     'Rechtsanwälte Horn & Kollegen', 'Schneiderei Högen', 'REWE Hollweg oHG', 'Schlösslas Bistro und Biergarten',
