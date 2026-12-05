@@ -215,16 +215,8 @@ button.knopf--linie-dunkel { background: none; }
 .suche__ergebnis.ist-treffer { color: var(--tinte); }
 
 .jahre { display: flex; gap: 6px; margin-top: 56px; border-bottom: 1px solid var(--linie); }
-.jahre__knopf {
-  font: 400 26px/1 var(--serif); color: var(--grau);
-  background: none; border: 0; padding: 10px 14px 16px; cursor: pointer; position: relative;
-}
-.jahre__knopf::after {
-  content: ""; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; background: var(--nacht);
-  transform: scaleX(0); transition: transform .3s var(--kurve);
-}
-.jahre__knopf[aria-pressed="true"] { color: var(--nacht); }
-.jahre__knopf[aria-pressed="true"]::after { transform: scaleX(1); }
+.jahre__jahr { font: 400 26px/1 var(--serif); color: var(--nacht); padding: 10px 14px 16px; position: relative; display: inline-block; }
+.jahre__jahr::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 2px; background: var(--nacht); }
 .gewinn__status { margin: 22px 0 28px; color: var(--grau); max-width: 70ch; }
 .gewinn__sprung { color: var(--nacht); font-weight: 500; text-decoration-color: var(--gold); text-underline-offset: 4px; white-space: nowrap; }
 .gewinn__sprung::after { content: " ↓"; }
